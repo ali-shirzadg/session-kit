@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (2026-12-05)
+
+- `session-board` ships two new skills. `orchestrate` runs the main session as an orchestrator that only plans, decides and integrates, and hands investigation and implementation to subagents with an explicit model each. `delegate-brief` holds the required shape and a template for every spawn prompt.
+- The `session-kit` skill offers orchestrator mode next to the lessons. The guide and two lessons point to the new skills.
+- Both plugins and the marketplace move to 0.2.0.
+
 ## 0.1.1 (2026-11-16)
 
 - `idle-compact` waits 45 idle minutes, not 15, before the board update and compaction. Every message takes its duration from one constant.

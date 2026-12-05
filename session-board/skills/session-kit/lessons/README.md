@@ -2,6 +2,8 @@
 
 Lessons from long Claude Code sessions with many subagents. Each file is one lesson in Claude memory format (frontmatter, then **Why** and **How to apply**), so it can be copied into a project's memory folder (`~/.claude/projects/<project>/memory/`, plus one line in its `MEMORY.md`). Keep the idea and adapt the commands to your toolchain.
 
+The `orchestrate` and `delegate-brief` skills (`../../orchestrate/SKILL.md`, `../../delegate-brief/SKILL.md`) turn the subagent lessons into an operating mode and a spawn-prompt template.
+
 `../guide.md` holds the short current version of all of them; when a lesson and the guide disagree, the guide wins.
 
 | Lesson | In one line |

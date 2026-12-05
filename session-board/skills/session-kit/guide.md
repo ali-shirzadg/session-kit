@@ -41,9 +41,11 @@ The board is one file per machine (in the plugin data folder), shared by every s
 
 ## Subagents: lessons that cost real money or time
 
+To run the main session as an orchestrator (plan and decide only, delegate every investigation and implementation), use the `orchestrate` skill; every spawn prompt follows the `delegate-brief` skill. The rules below are the lessons behind them.
+
 - **New independent task mid-session → a subagent**, one git worktree each, unless the user says "do it yourself" (that is scoped to that one task).
 - **Always pass `model` explicitly**; an unset model inherits the session's (often most expensive) model. Never `fork` for fan-out (it inherits the whole context and model). At most **3 large-model agents** at once.
-- **Every spawn prompt** carries: the goal and why, output format with a size cap ("return only X, under 20 lines"), sources and tools to use, and hard boundaries (files, branches, ports, commands not to run, no push/merge/deploy, no production writes).
+- **Every spawn prompt** follows the `delegate-brief` skill: goal and why, established context, steps, hard boundaries, a result shape with a size cap, and how to verify.
 - **Big jump lesson:** resuming 7 large agents at once after a pause made each re-read its whole transcript, and usage jumped about 20 points. After a pause longer than the cache life, do **not** SendMessage a big agent; read its worktree (`git log`, `git status`, a progress note) and spawn a **fresh** agent with a short handoff. Have agents keep an uncommitted `.agent-progress.md` in their worktree. Never restart more than 2–3 agents at once.
 - **Usage watch:** at the mark, stop all running subagents (their work is in local commits), write each one's handoff (branch, SHAs, what's left) into the board, update the board, then compact. An 85 % mark was too late once (6 large-model agents burned the last 25 % in minutes, and the main session shares the allowance); 65 % is the default. Before spawning, if 5-hour usage is over ~60 %, start at most 1–2 agents. Measured once: 3 large-model agents doing build and test work took the window from 50 % to 79 % in about 45 minutes, so with several running keep an earlier warning watch alongside the main mark.
 - **Clear idle subagents** once their result is read and nothing depends on them (TaskStop). Stale agents answer from an outdated picture.
