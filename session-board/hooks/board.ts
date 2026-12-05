@@ -1,4 +1,4 @@
-import type { Board, BoardItem, BoardItemState, BoardSection, BoardSectionKind } from '../types'
+import type { Board, BoardItem, BoardItemState, BoardRef, BoardSection, BoardSectionKind } from '../types'
 
 export const EMPTY: Board = { updated: '', sections: [] }
 
@@ -21,6 +21,30 @@ function line(value: unknown): string {
     : ''
 }
 
+/**
+ * Reads a line's `ref`: `{ kind: 'pr', repo, number }`, `{ kind: 'agent', id }`,
+ * or the short spelling `pr:owner/repo#12` or `agent:<id>`. Anything else is
+ * no ref.
+ */
+export function parseRef(value: unknown): BoardRef | undefined {
+  if (typeof value === 'string') {
+    const pr = /^pr:([\w.-]+\/[\w.-]+)#(\d+)$/.exec(value.trim())
+    if (pr) return { kind: 'pr', repo: pr[1] ?? '', number: Number(pr[2]) }
+    const agent = /^agent:(\S+)$/.exec(value.trim())
+
+    return agent ? { kind: 'agent', id: agent[1] ?? '' } : undefined
+  }
+  if (typeof value !== 'object' || value === null) return undefined
+  const raw = value as Record<string, unknown>
+  if (raw.kind === 'pr' && typeof raw.repo === 'string' && /^[\w.-]+\/[\w.-]+$/.test(raw.repo)) {
+    const number = Number(raw.number)
+    return Number.isInteger(number) && number > 0 ? { kind: 'pr', repo: raw.repo, number } : undefined
+  }
+  if (raw.kind === 'agent' && typeof raw.id === 'string' && raw.id !== '') return { kind: 'agent', id: raw.id }
+
+  return undefined
+}
+
 function item(value: unknown): BoardItem | undefined {
   if (typeof value === 'string') {
     const text = line(value)
@@ -32,11 +56,13 @@ function item(value: unknown): BoardItem | undefined {
   if (text === '') return undefined
   const state = STATES.find(one => one === raw.state) ?? 'todo'
   const note = line(raw.note)
+  const ref = parseRef(raw.ref)
   return {
     state,
     text,
     ...(note === '' ? {} : { note }),
     ...(raw.auto === true ? { auto: true } : {}),
+    ...(ref === undefined ? {} : { ref }),
   }
 }
 

@@ -7,11 +7,22 @@ import { applyCheck, arrange, countOf, hiddenDone, parseBoard, parseCheck, visib
 type On = Parameters<TestBody>[1]
 
 const HOME = '/home/someone'
-const BOARD_FILE = `${HOME}/.claude/plugins/data/session-board-session-kit/board.json`
+const DATA = `${HOME}/.claude/plugins/data/session-board-session-kit`
+// The board of the project at /work/shop (the repository's top level).
+const BOARD_FILE = `${DATA}/boards/shop-1a61df18.json`
+const GLOBAL_FILE = `${DATA}/board.json`
+const LEGACY_GLOBAL = `${DATA}/board.legacy.json`
 
-// The environment the board path is read from: HOME set, no CLAUDE_CONFIG_DIR.
-function home(on: On): void {
+const RAN = { stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+
+// The environment the board path is read from: HOME set, no CLAUDE_CONFIG_DIR,
+// a session in a subfolder of the repository /work/shop.
+function home(on: On, root = '/work/shop'): void {
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? HOME : undefined }))
+  on('session.cwd', () => ({ value: `${root}/src` }))
+  on('process.run', (_, e) =>
+    e.argv[0] === 'git' ? { value: { ...RAN, exitCode: 0, stdout: `${root}\n` } } : { value: { ...RAN, exitCode: 1, stdout: '' } },
+  )
 }
 
 const PANE = {
@@ -115,14 +126,14 @@ test('a file that does not parse shows the reason and keeps the last board', asy
     props: PANE,
   })
   expect(await ui.find({ type: 'Text', text: /Still here/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /session-board-session-kit\/board\.json:/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /boards\/shop-1a61df18\.json:/ })).toBeDefined()
   await ui.unmount()
 })
 
 // The plugin's own files, by the end of their path: the test does not know
 // where the engine placed the plugin folder.
 function keyOf(path: string): string {
-  if (path === BOARD_FILE) return path
+  if (path === BOARD_FILE || path === GLOBAL_FILE || path === LEGACY_GLOBAL) return path
   if (path.endsWith('/data/board.json')) return 'old'
   if (path.endsWith('/data/board.template.json')) return 'template'
 
@@ -153,6 +164,12 @@ async function startWith($: Parameters<TestBody>[0], on: On, files: Record<strin
 
     return { value: undefined }
   })
+  on('fs.rename', (_, e) => {
+    files[keyOf(e.to)] = files[keyOf(e.from)] ?? ''
+    delete files[keyOf(e.from)]
+
+    return { value: undefined }
+  })
   on('ui.log', (_, e) => {
     logs.push(e.text)
 
@@ -163,8 +180,22 @@ async function startWith($: Parameters<TestBody>[0], on: On, files: Record<strin
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  return { written, logs }
+  return { written, logs, files }
 }
+
+test('the shared board of earlier versions moves into the first project only', async ($, on) => {
+  const before = file('From the shared board')
+  const { written, logs, files } = await startWith($, on, { [GLOBAL_FILE]: before, template: file('template') })
+  expect(written).toEqual([{ path: BOARD_FILE, text: before }])
+  expect(logs.join('\n')).toMatch(/starts from an earlier board/)
+  expect(GLOBAL_FILE in files).toBe(false)
+  expect(files[LEGACY_GLOBAL]).toBe(before)
+})
+
+test('the board path is keyed by the project root', async ($, on) => {
+  home(on, '/work/other')
+  expect(await $.command.run({ ...BOARD, args: 'path' })).toEqual({ text: `${DATA}/boards/other-b3add9c6.json` })
+})
 
 test('a board kept in the plugin folder moves once to the plugin data folder', async ($, on) => {
   const before = file('From the old place')
@@ -173,7 +204,7 @@ test('a board kept in the plugin folder moves once to the plugin data folder', a
     template: file('template'),
   })
   expect(written).toEqual([{ path: BOARD_FILE, text: before }])
-  expect(logs.join('\n')).toMatch(/moved the board/)
+  expect(logs.join('\n')).toMatch(/starts from an earlier board/)
   expect(await $.command.run({ ...BOARD, args: 'path' })).toEqual({ text: BOARD_FILE })
 })
 

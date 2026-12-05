@@ -3,28 +3,28 @@
   "Section|+|state|text|note"   add a line (note optional)
   "Section|N|state|text|note"   replace line N (an empty state/text keeps it, an empty note removes it)
   "Section|N|-"                 remove line N
+  ref=pr:owner/repo#N           (after an add or replace) tie that line to a pull request
+  ref=agent:<id>                (after an add or replace) tie that line to a subagent; ref= removes it
 
 Section is the start of a section title. States: run you todo date watch done.
 "updated" is set to the current local time (the machine's time zone).
 
-The board file is $BOARD when set, else the session-board plugin's data folder:
-$CLAUDE_CONFIG_DIR (or ~/.claude) /plugins/data/session-board-session-kit/board.json.
+The board file is $BOARD when set, else this project's board in the plugin data folder
+(see boardpath.py: keyed by the project root of the current folder).
+`/board path` in the session prints the same path.
 """
 
 import json
 import os
+import re
 import sys
 from datetime import datetime
 
-DATA_ID = "session-board-session-kit"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from boardpath import board_path  # noqa: E402
+
 STATES = {"run", "you", "todo", "date", "watch", "done"}
-
-
-def board_path() -> str:
-    if os.environ.get("BOARD"):
-        return os.environ["BOARD"]
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    return os.path.join(config.rstrip("/"), "plugins", "data", DATA_ID, "board.json")
+REF = re.compile(r"^(pr:[\w.-]+/[\w.-]+#\d+|agent:\S+)$")
 
 
 def main(changes: list[str]) -> None:
@@ -33,7 +33,19 @@ def main(changes: list[str]) -> None:
         sys.exit(f"no board at {path}: start a session with the session-board plugin, or set BOARD")
     with open(path) as f:
         board = json.load(f)
+    last = None
     for arg in changes:
+        if arg.startswith("ref="):
+            ref = arg[4:]
+            if last is None:
+                sys.exit("ref= must follow an add or replace")
+            if ref == "":
+                last.pop("ref", None)
+            elif REF.match(ref):
+                last["ref"] = ref
+            else:
+                sys.exit(f"bad ref {ref!r}: use pr:owner/repo#N or agent:<id>")
+            continue
         part = arg.split("|")
         section = next((s for s in board["sections"] if s["title"].startswith(part[0])), None)
         if section is None:
@@ -46,10 +58,13 @@ def main(changes: list[str]) -> None:
             if item["state"] not in STATES:
                 sys.exit(f"unknown state {item['state']!r}")
             items.append(item)
+            last = item
         elif part[2] == "-":
             items.pop(int(part[1]))
+            last = None
         else:
             item = items[int(part[1])]
+            last = item
             if part[2]:
                 if part[2] not in STATES:
                     sys.exit(f"unknown state {part[2]!r}")

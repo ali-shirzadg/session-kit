@@ -4,8 +4,17 @@
  */
 export type BoardItemState = 'run' | 'you' | 'todo' | 'date' | 'watch' | 'done'
 
-/** `auto` marks a line `/board check` wrote; the next check replaces it. */
-export type BoardItem = { state: BoardItemState; text: string; note?: string; auto?: boolean }
+/**
+ * What a line is about, so `/board sync` can look it up: a pull request, or a
+ * subagent of this session by its id.
+ */
+export type BoardRef = { kind: 'pr'; repo: string; number: number } | { kind: 'agent'; id: string }
+
+/**
+ * `auto` marks a line `/board check` wrote (the next check replaces it) or a
+ * live agent the pane draws on its own (never stored).
+ */
+export type BoardItem = { state: BoardItemState; text: string; note?: string; auto?: boolean; ref?: BoardRef }
 
 /**
  * How a section behaves: `running` is drawn first while one of its lines runs
@@ -26,8 +35,14 @@ export type Board = {
   problem?: string
 }
 
+/** A subagent at work, as the pane last saw `$.agent.list()`. */
+export type LiveAgent = { id: string; label: string }
+
+/** What the pane reads beside the board: the agents at work and the minute it last looked. */
+export type Live = { agents: LiveAgent[]; now: number }
+
 declare module 'claude-code' {
   interface PluginState {
-    'session-board': { board: Board }
+    'session-board': { board: Board; live: Live }
   }
 }
