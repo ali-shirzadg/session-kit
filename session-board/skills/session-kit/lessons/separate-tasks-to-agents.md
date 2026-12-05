@@ -13,4 +13,4 @@ When the person says "do it yourself" about one task and later adds unrelated ta
 - When a new independent task arrives mid-session, spawn a subagent for it (one worktree each, an explicit cheaper model, never push), unless the person says to do that task directly.
 - Keep doing directly only the task the person explicitly asked you to do yourself.
 
-Related: [[parallel-agents-workflow]], [[clear-idle-subagents]].
+The `orchestrate` skill makes this the default operating mode. Related: [[parallel-agents-workflow]], [[clear-idle-subagents]].

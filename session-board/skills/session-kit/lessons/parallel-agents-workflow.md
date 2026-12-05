@@ -7,7 +7,7 @@ metadata:
 
 When several edits run at once:
 
-- The main session orchestrates. Implementation goes to subagents on a mid-size model, and mechanical lookups to a small one, to save tokens.
+- The main session orchestrates (the `orchestrate` skill is the full procedure; briefs follow `delegate-brief`). Implementation goes to subagents on a mid-size model, and mechanical lookups to a small one, to save tokens.
 - Each parallel agent gets its own git worktree, never the shared checkout.
 - Agents' branches are merged into an integration branch (for example `dev`), which reaches `main` in batches through one pull request. The person merges to `main`.
 - People also message agents directly, so an agent report citing feedback the orchestrator never relayed is expected, not a fault.

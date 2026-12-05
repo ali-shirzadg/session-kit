@@ -11,17 +11,50 @@ export const MIN_PERCENT = 10
 // Before compacting, the main conversation updates the session board while it
 // still holds the detail; the compaction follows this long after that turn.
 export const SETTLE_MS = 5_000
-// The session-board plugin's board file, in the plugin data folder Claude Code
-// keeps for it when it is installed from the session-kit marketplace. The same
-// rule is in session-board/hooks/paths.ts; change both together.
+// The session-board plugin's board file for this project, in the plugin data
+// folder Claude Code keeps for it when it is installed from the session-kit
+// marketplace: boards/<slug>-<hash>.json, keyed by the project root (the
+// repository's top level, else the session's folder). The same rule is in
+// session-board/hooks/paths.ts and session-board/tools/boardpath.py; change all
+// three together.
 export const BOARD_DATA_ID = 'session-board-session-kit'
+
+function hash8(text: string): string {
+  let h = 0x811c9dc5
+  for (const ch of text) {
+    h ^= ch.codePointAt(0) ?? 0
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+
+  return h.toString(16).padStart(8, '0')
+}
+
+export function projectKey(root: string): string {
+  const trimmed = root.replace(/\/+$/, '')
+  const base = trimmed.slice(trimmed.lastIndexOf('/') + 1)
+  const slug =
+    base
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32) || 'project'
+
+  return `${slug}-${hash8(trimmed || '/')}`
+}
 
 export async function boardPath($: EngineInterface): Promise<string> {
   const dir = await $.env.get('CLAUDE_CONFIG_DIR')
   const config =
     dir !== undefined && dir !== '' ? dir.replace(/\/+$/, '') : `${(await $.env.get('HOME')) ?? ''}/.claude`
+  let root = await $.session.cwd()
+  try {
+    const top = await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd: root, timeoutMs: 5_000 })
+    if (top.exitCode === 0 && top.stdout.trim() !== '') root = top.stdout.trim()
+  } catch {
+    // Not a repository: the session's folder is the project.
+  }
 
-  return `${config}/plugins/data/${BOARD_DATA_ID}/board.json`
+  return `${config}/plugins/data/${BOARD_DATA_ID}/boards/${projectKey(root)}.json`
 }
 
 function boardPrompt(path: string | undefined): string {

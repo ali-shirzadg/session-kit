@@ -12,12 +12,12 @@ const DONE = {
   reason: 'answer',
 } as const
 
-const BUSY: AgentInfo = {
+const BUSY = {
   id: 'a1',
   description: 'a long task',
   type: 'general-purpose',
   status: 'running',
-}
+} as AgentInfo
 
 type On = Parameters<TestBody>[1]
 type Engine = Parameters<TestBody>[0]
@@ -42,6 +42,11 @@ function world(on: On, percent: number) {
     prompts: [] as string[],
   }
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/home/someone' : undefined }))
+  // A project folder that is no repository: the folder is the project.
+  on('session.cwd', () => ({ value: '/work/My Shop' }))
+  on('process.run', () => ({
+    value: { exitCode: 128, stdout: '', stderr: 'not a repository', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
   on('prompt.submit', (_, e) => {
     seen.prompts.push(e.text)
 
@@ -100,7 +105,7 @@ test('the idle time after a main turn compacts once', async ($, on) => {
   expect(seen.prompts).toHaveLength(1)
   expect(seen.prompts[0]).toMatch(/session board/)
   expect(seen.prompts[0]).toMatch(/idle for 45 minutes/)
-  expect(seen.prompts[0]).toContain('/home/someone/.claude/plugins/data/session-board-session-kit/board.json')
+  expect(seen.prompts[0]).toContain('/home/someone/.claude/plugins/data/session-board-session-kit/boards/my-shop-6f286efe.json')
   expect(seen.compactions).toBe(0)
   await boardTurn($, clock)
   expect(seen.compactions).toBe(1)
