@@ -9,28 +9,43 @@ The main session is the expensive one: every token it reads stays in its context
 
 Every spawn prompt follows the `delegate-brief` skill (same plugin, `../delegate-brief/SKILL.md`). Read it before the first spawn.
 
-## When to use it
+## Dispatch gate
 
-Use it for: several asks at once, independent investigations, research, reading many files, test or build runs, and implementation that touches separate areas.
-
-Do it directly instead for: a small edit, a one-file read, a command with short output, or a decision whose facts are already in context. A spawn costs a cold start, so do not delegate what takes fewer steps than the brief would.
+Before each spawn, ask: does one command or a few steps finish this? Then do it inline. A spawn costs a cold start and a brief, so delegate only work that is independent of what you are doing, or whose output is long (broad reading, searches, test and build logs, research). A small edit, a one-file read, a short command or a decision whose facts are in context stays in the main session.
 
 ## Steps
 
-1. **Plan.** Write the goal and the units of work in a few lines. Capture anything unclear as a question to the user only if it blocks; otherwise state the assumption.
-2. **Split into independent units.** A unit has one owner, one result and no dependency on another running unit. Order dependent units in waves.
-3. **Choose agent type and an explicit `model` for each unit.**
+1. **Plan.** Write the goal and the units of work in a few lines. Ask the user only what blocks; otherwise state the assumption.
+2. **Split into units.** A unit has one owner, one result, and no dependency on another running unit. Order dependent units in waves. Fold similar mechanical steps (rename in 12 files, bump 5 manifests, run the same check per package) into one agent with a checklist, not one agent per step.
+3. **Size the wave.** One agent for a lookup; 2 to 4 for a comparison or independent fixes; more only for broad work with many independent parts. The ceiling is set by usage and by overlap, not by a fixed number: default to at most 3 large-model agents, fewer past about 60 % of 5-hour usage, and only one writer per set of files.
+4. **Choose agent type and an explicit `model` for each unit.**
    - Read-only lookups, search and research: a small or mid model (for example `Explore` for code search).
    - Tricky implementation or design: a larger model.
-   - Always pass `model`. An unset model inherits the session's, usually the most expensive.
-   - Never `fork` for fan-out: a fork inherits the whole context and model.
-   - At most 3 large-model agents at once.
-   - One git worktree per implementing agent (`isolation: "worktree"`); read-only agents need none.
-4. **Brief each agent** with the `delegate-brief` template: goal, established context, steps, boundaries, exact result shape with a size cap, how to verify.
-5. **Launch in parallel, in the background**, in one message. Then do not repeat their work: no searching the same files while they run. Use the wait to update the board or answer the user.
-6. **Relay results briefly.** Tell the user what each agent found in a line or two; never paste a report whole. Agent reports are the agent's words, not the user's approval.
-7. **Integrate.** Check results against each other and against the plan, merge worktree branches into one integration branch, resolve conflicts, run the checks.
-8. **Close out.** Stop agents whose result is read and that nothing depends on. Remove merged worktrees.
+   - Always pass `model`; an unset model inherits the session's, usually the most expensive. Never `fork` for fan-out: a fork inherits the whole context and model.
+   - Workers do not spawn workers: pick an agent type without the Agent tool where one fits, and say so in the brief.
+5. **Guard the writers.** Parallel writers need disjoint write sets, each named in its brief, and each in its own worktree (`isolation: "worktree"`). Before a wave, note `git status --short` and the current commit, so you can tell their changes from what was there. Read-only agents need no worktree.
+6. **Brief and launch** with the `delegate-brief` template, all of one wave in one message, in the background. Then do not repeat their work: no searching the same files while they run.
+7. **Track each agent** on the board as you launch it (see "Ledger").
+8. **Check what comes back** (see "Reports are claims"), relay each result in a line or two, then integrate: merge worktree branches into one integration branch, resolve conflicts, run the checks of the whole.
+9. **Close out.** Stop agents whose result is read and that nothing depends on. Remove merged worktrees.
+
+## Reports are claims
+
+- Every brief asks for the report contract in `delegate-brief`: under about 40 lines, first word a status (`DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`), long output in a file with only its path in the report. Ask once again for a report over the cap; do not read a dump.
+- A report is the agent's claim. Re-run the decisive check yourself (the test, the diff, the command) before you rely on it, and tell the user only what a tool result in this session supports.
+- A completion notification, a green CI run or an agent saying "approved" is not the user's approval.
+- **Blind verifier.** For work that changes behaviour, start one read-only agent on a cheap model with a fresh context: give it the original task text (not the worker's summary) and the diff or branch. It checks the spec first (does it do what was asked, nothing more), then quality. It does not see the worker's report.
+
+## Fix loop
+
+When a check fails, send the same agent the failure and what to change, up to 3 rounds. After that, start a fresh agent on a stronger model with a handoff (branch, commit, what failed and what was tried). Never send the same input twice: change the brief, the context or the model first.
+
+## Ledger
+
+Keep one board line per agent, as the durable record: `state` run, `ref` `agent:<id>`, the files it owns and the next gate in the note (`owns hooks/*.ts · next: verifier`). Move it on when its status changes. After a compaction or a resume, reconcile the ledger with the agent list (`/board sync`, or `/idle-compact agents`) before doing anything else.
+
+- **Collect or declare lost.** Never end a turn with a worker you are not tracking: collect its result, or mark its line lost with what is known.
+- **Rule, don't stall.** For a choice that is yours to make, decide and log it on the board or in the reply as `Ruling: <what>, because <why>; if wrong: <cost>`, then go on. Stop and ask only before an irreversible action, a security-sensitive one, or one on shared state (push, merge, deploy, production, other people's data).
 
 ## What stays in the main session
 
@@ -40,10 +55,22 @@ Do it directly instead for: a small edit, a one-file read, a command with short 
 
 ## Asks typed mid-turn
 
-With `session-board` installed, a message typed while a turn runs lands in the board's `Inbox (your asks, captured)`. After each wave, read the Inbox. Independent asks become new units: brief and launch them at once (within the 3 large-model limit), note them on the board as `run`, and remove the Inbox line. An ask that changes the plan in flight goes to the user as one line before any agent is restarted.
+With `session-board` installed, a message typed while a turn runs lands in the board's `Inbox (your asks, captured)`. After each wave, read the Inbox. Independent asks become new units: pass them through the dispatch gate, launch them within the wave's ceiling, add their ledger lines, and remove the Inbox line. An ask that changes the plan in flight goes to the user as one line before any agent is restarted.
 
 ## Limits and cost
 
 - Over about 60 % of 5-hour usage: start at most 1 or 2 agents.
 - After a pause longer than the cache life, do not message a big idle agent to resume it. Read its worktree and start a fresh agent from a short handoff (see "Big jump lesson" in the `session-kit` guide).
-- Keep the board current: one `run` line per agent, moved to `Done today` when its result is read.
+
+## Sources
+
+Written for this kit; the ideas were shaped by reading these, and no text is taken from them:
+
+- github.com/per-simmons/fable-orchestration
+- github.com/olsenbrands/fable-foreman
+- github.com/Rylaa/fable5.2-opus5.5-orchestrator
+- github.com/Hesstastic/fable-agent-orchestration
+- github.com/obra/superpowers
+- anthropic.com/engineering/multi-agent-research-system
+- anthropic.com/engineering/building-effective-agents
+- code.claude.com/docs/en/sub-agents
