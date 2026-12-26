@@ -1,8 +1,8 @@
 """Terminal view of the session board, redrawn when the file changes.
 
 Run it in a second terminal tab: python3 view.py [board.json]
-Without an argument it reads $BOARD when set, else the session-board plugin's
-data folder: $CLAUDE_CONFIG_DIR (or ~/.claude) /plugins/data/session-board-session-kit/board.json.
+Without an argument it reads $BOARD when set, else the board of the project it
+runs in (see board_path.py).
 """
 
 import json
@@ -12,19 +12,9 @@ import sys
 import textwrap
 import time
 
-DATA_ID = "session-board-session-kit"
+from board_path import board_path
 
-
-def board_path() -> str:
-    if len(sys.argv) > 1:
-        return sys.argv[1]
-    if os.environ.get("BOARD"):
-        return os.environ["BOARD"]
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    return os.path.join(config.rstrip("/"), "plugins", "data", DATA_ID, "board.json")
-
-
-PATH = board_path()
+PATH = sys.argv[1] if len(sys.argv) > 1 else board_path()
 MARKS = {
     "run": ("▶", "\033[32m"),
     "you": ("●", "\033[33m"),

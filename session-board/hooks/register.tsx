@@ -4,7 +4,7 @@ import type { Color, EngineInterface, Register } from 'claude-code'
 import type { BoardItemState } from '../types'
 import { EMPTY, applyCheck, arrange, countOf, hiddenDone, parseBoard, parseCheck, visibleItems } from './board'
 import { capture, worthCapturing } from './inbox'
-import { boardPath, ensureBoard, localStamp } from './paths'
+import { boardPath, ensureBoard, localStamp, sharedPath } from './paths'
 
 const PANE = 'session-board'
 const TITLE = 'Session board'
@@ -38,13 +38,39 @@ const SUMMARY_WORDS: Record<BoardItemState, string> = {
 let seenMtimeMs = -1
 let shownProblem: string | undefined
 let isReading = false
-// The board file's absolute path, resolved once per load.
-let boardFile: string | undefined
+// The project's board file, and the session root it was resolved for: `/cd` or a
+// move to another project changes the root, and with it the board.
+let boardFile: { root: string; path: string } | undefined
 
 async function pathOf($: EngineInterface): Promise<string> {
-  boardFile ??= await boardPath($)
+  const root = await $.session.root()
+  if (boardFile?.root !== root) {
+    const path = await boardPath($)
+    await ensureBoard($, path)
+    if (boardFile?.path !== path) seenMtimeMs = -1
+    boardFile = { root, path }
+  }
 
-  return boardFile
+  return boardFile.path
+}
+
+/**
+ * Copies the board all projects shared before 0.2.0 into this project's board,
+ * only while that one is still empty. The shared file is left as it is.
+ */
+async function importShared($: EngineInterface): Promise<string> {
+  const path = await pathOf($)
+  const shared = await sharedPath($)
+  if (!(await $.fs.exists(shared))) return `Nothing to import: there is no shared board at ${shared}.`
+  if (parseBoard(await $.fs.read(path)).sections.some(section => section.items.length > 0)) {
+    return `Not imported: this project's board already has lines (${path}).`
+  }
+  const text = await $.fs.read(shared)
+  parseBoard(text)
+  await $.fs.write(path, text)
+  await refresh($, true)
+
+  return `Imported the old shared board into this project's board: ${path}. The old file was left at ${shared}.`
 }
 
 async function refresh($: EngineInterface, isForced = false): Promise<void> {
@@ -100,14 +126,12 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'board',
-      description: 'Show the session board; "/board check" refreshes the monitor lines, "/board path" prints where the file is',
-      argumentHint: '[check|path]',
+      description: 'Show the session board; "/board check" refreshes the monitor lines, "/board path" prints where this project\'s file is, "/board import" copies in the old shared board',
+      argumentHint: '[check|path|import]',
     })
     try {
-      const path = await pathOf($)
-      if ((await ensureBoard($, path)) === 'migrated') {
-        $.ui.log(`session-board: moved the board from the plugin folder to ${path}`)
-      }
+      // Also when the file was deleted since the path was resolved.
+      await ensureBoard($, await pathOf($))
     } catch (error) {
       $.ui.log(`session-board: could not prepare the board file: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -132,6 +156,13 @@ export const register: Register = on => {
 
   on('command.run', { command: 'board' }, async ($, e) => {
     if (e.args.trim() === 'path') return { text: await pathOf($) }
+    if (e.args.trim() === 'import') {
+      try {
+        return { text: await importShared($) }
+      } catch (error) {
+        return { text: `Import failed: ${error instanceof Error ? error.message : String(error)}` }
+      }
+    }
     if (e.args.trim() === 'check') {
       try {
         return { text: await runCheck($) }

@@ -42,6 +42,8 @@ function world(on: On, percent: number) {
     prompts: [] as string[],
   }
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/home/someone' : undefined }))
+  on('session.root', () => ({ value: '/work/farm' }))
+  on('session.repo', () => ({ value: null }))
   on('prompt.submit', (_, e) => {
     seen.prompts.push(e.text)
 
@@ -100,7 +102,9 @@ test('the idle time after a main turn compacts once', async ($, on) => {
   expect(seen.prompts).toHaveLength(1)
   expect(seen.prompts[0]).toMatch(/session board/)
   expect(seen.prompts[0]).toMatch(/idle for 45 minutes/)
-  expect(seen.prompts[0]).toContain('/home/someone/.claude/plugins/data/session-board-session-kit/board.json')
+  expect(seen.prompts[0]).toContain(
+    '/home/someone/.claude/plugins/data/session-board-session-kit/boards/farm-38415b81321d.json',
+  )
   expect(seen.compactions).toBe(0)
   await boardTurn($, clock)
   expect(seen.compactions).toBe(1)

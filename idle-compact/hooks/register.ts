@@ -11,17 +11,39 @@ export const MIN_PERCENT = 10
 // Before compacting, the main conversation updates the session board while it
 // still holds the detail; the compaction follows this long after that turn.
 export const SETTLE_MS = 5_000
-// The session-board plugin's board file, in the plugin data folder Claude Code
-// keeps for it when it is installed from the session-kit marketplace. The same
-// rule is in session-board/hooks/paths.ts; change both together.
+// The session-board plugin's board file for this project, in the plugin data
+// folder Claude Code keeps for it when it is installed from the session-kit
+// marketplace. The same rule is in session-board/hooks/paths.ts and
+// session-board/tools/board_path.py; change all three together.
 export const BOARD_DATA_ID = 'session-board-session-kit'
+
+/**
+ * The project a session works in: the repository's main working tree, so its
+ * worktrees and subfolders share one board, else the session's project root.
+ * A shell `cd` does not change it.
+ */
+async function projectRoot($: EngineInterface): Promise<string> {
+  const repo = await $.session.repo().catch(() => null)
+
+  return repo?.root ?? (await $.session.root())
+}
+
+/** `<folder name>-<first 12 hex digits of the path's SHA-256>.json`: readable, and one per path. */
+async function boardName(projectPath: string): Promise<string> {
+  const root = projectPath.replace(/\/+$/, '') || '/'
+  const name = (root.split('/').at(-1) ?? '').replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60) || 'root'
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(root))
+  const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+
+  return `${name}-${hex.slice(0, 12)}.json`
+}
 
 export async function boardPath($: EngineInterface): Promise<string> {
   const dir = await $.env.get('CLAUDE_CONFIG_DIR')
   const config =
     dir !== undefined && dir !== '' ? dir.replace(/\/+$/, '') : `${(await $.env.get('HOME')) ?? ''}/.claude`
 
-  return `${config}/plugins/data/${BOARD_DATA_ID}/board.json`
+  return `${config}/plugins/data/${BOARD_DATA_ID}/boards/${await boardName(await projectRoot($))}`
 }
 
 function boardPrompt(path: string | undefined): string {

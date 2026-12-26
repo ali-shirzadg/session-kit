@@ -6,12 +6,11 @@ import type { EngineInterface } from 'claude-code'
  * stays across plugin updates, unlike the plugin's own folder, and is removed
  * when the plugin is uninstalled for the last time.
  *
- * The same rule is spelled in idle-compact/hooks/register.ts and in
- * session-board/tools/board-set.py and session-board/tools/view.py; change
- * all four together.
+ * Each project has its own board there, under `boards/`. The same rule is
+ * spelled in idle-compact/hooks/register.ts and in
+ * session-board/tools/board_path.py; change all three together.
  */
 export const DATA_ID = 'session-board-session-kit'
-export const BOARD_FILE = 'board.json'
 
 /** `$CLAUDE_CONFIG_DIR`, else `$HOME/.claude`. */
 export async function configDir($: EngineInterface): Promise<string> {
@@ -22,39 +21,51 @@ export async function configDir($: EngineInterface): Promise<string> {
   return `${home}/.claude`
 }
 
-/** Where the board lives: `<config dir>/plugins/data/session-board-session-kit/board.json`. */
-export async function boardPath($: EngineInterface): Promise<string> {
-  return `${await configDir($)}/plugins/data/${DATA_ID}/${BOARD_FILE}`
+async function dataDir($: EngineInterface): Promise<string> {
+  return `${await configDir($)}/plugins/data/${DATA_ID}`
 }
 
-/** Where versions before 0.1.0 kept the board: inside the plugin's own folder. */
-export function legacyPath($: EngineInterface): string {
-  return `${$.plugin.root}/data/board.json`
+/**
+ * The project a session works in: the repository's main working tree, so its
+ * worktrees and subfolders share one board, else the session's project root.
+ * A shell `cd` does not change it.
+ */
+export async function projectRoot($: EngineInterface): Promise<string> {
+  const repo = await $.session.repo().catch(() => null)
+
+  return repo?.root ?? (await $.session.root())
+}
+
+/** `<folder name>-<first 12 hex digits of the path's SHA-256>.json`: readable, and one per path. */
+export async function boardName(projectPath: string): Promise<string> {
+  const root = projectPath.replace(/\/+$/, '') || '/'
+  const name = (root.split('/').at(-1) ?? '').replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60) || 'root'
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(root))
+  const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+
+  return `${name}-${hex.slice(0, 12)}.json`
+}
+
+/** Where this project's board lives: `<data folder>/boards/<name>-<hash>.json`. */
+export async function boardPath($: EngineInterface): Promise<string> {
+  return `${await dataDir($)}/boards/${await boardName(await projectRoot($))}`
+}
+
+/** The one board all projects shared before 0.2.0. Only `/board import` reads it. */
+export async function sharedPath($: EngineInterface): Promise<string> {
+  return `${await dataDir($)}/board.json`
 }
 
 export function templatePath($: EngineInterface): string {
   return `${$.plugin.root}/data/board.template.json`
 }
 
-/**
- * Makes sure the board file exists: left alone when it is there, otherwise
- * copied once from the old in-plugin location, otherwise seeded from the
- * template. Answers which of the three happened.
- */
-export async function ensureBoard(
-  $: EngineInterface,
-  path: string,
-): Promise<'kept' | 'migrated' | 'seeded'> {
-  if (await $.fs.exists(path)) return 'kept'
-  const legacy = legacyPath($)
-  if (await $.fs.exists(legacy)) {
-    await $.fs.write(path, await $.fs.read(legacy))
-
-    return 'migrated'
-  }
+/** Seeds the board file from the template unless it exists; answers whether it did. */
+export async function ensureBoard($: EngineInterface, path: string): Promise<boolean> {
+  if (await $.fs.exists(path)) return false
   await $.fs.write(path, await $.fs.read(templatePath($)))
 
-  return 'seeded'
+  return true
 }
 
 /** The current local time as `YYYY-MM-DD HH:MM`, in the machine's own time zone. */

@@ -50,7 +50,7 @@ The status line shows the repository, branch, model, context use, cost and 5-hou
 
 | Part | Commands | What it does |
 | --- | --- | --- |
-| session-board | `/board`, `/board path`, `/board check` | Draws the board file in a pane and redraws it within 3 seconds of any change. `/board path` prints the file's location. `/board check` runs the board's `"check"` command line and puts what it prints in the Monitor section. |
+| session-board | `/board`, `/board path`, `/board check`, `/board import` | Draws the project's board file in a pane and redraws it within 3 seconds of any change. `/board path` prints the file's location. `/board check` runs the board's `"check"` command line and puts what it prints in the Monitor section. `/board import` copies in the shared board from 0.1.x. |
 | session-board: Inbox | none | Sorts each message you type while a turn runs into one line under "Inbox (your asks, captured)". |
 | session-board: `session-kit` skill | `/session-kit` | Fills the board for the project, starts the usage watch when the status line is installed, and offers the lessons as project memories. |
 | session-board: `tools/` | shell | `board-set.py` edits the board from the shell. `view.py` draws the board in a terminal tab where mods do not load. `usage-watch.sh` is the usage watcher. |
@@ -58,15 +58,19 @@ The status line shows the repository, branch, model, context use, cost and 5-hou
 
 ### Where the board lives
 
-The board is one JSON file per machine, shared by every session, in the plugin data folder that Claude Code keeps for the plugin:
+Each project has its own board, one JSON file in the plugin data folder that Claude Code keeps for the plugin:
 
 ```text
-~/.claude/plugins/data/session-board-session-kit/board.json
+~/.claude/plugins/data/session-board-session-kit/boards/<folder name>-<hash of the project path>.json
 ```
 
-If `CLAUDE_CONFIG_DIR` is set, the file sits under that folder instead. This is the same folder as `${CLAUDE_PLUGIN_DATA}` for the plugin installed from this marketplace. It survives plugin updates.
+Every session in a project shares its board. In a git repository the project is the main working tree, so subfolders and worktrees share it too. Elsewhere it is the folder the session started in. Moving or renaming a project folder gives it a new, empty board; the old file stays.
 
-The first session start seeds the file from `session-board/data/board.template.json`. Earlier copies of this kit kept the board inside the plugin folder at `data/board.json`. If such a board exists, it is copied to the new place once, and the old file is left where it was.
+If `CLAUDE_CONFIG_DIR` is set, the files sit under that folder instead. The data folder is the same as `${CLAUDE_PLUGIN_DATA}` for the plugin installed from this marketplace. It survives plugin updates.
+
+The first session in a project seeds its file from `session-board/data/board.template.json`.
+
+**Coming from 0.1.x:** all projects shared one `board.json` in the data folder. It is left where it is and no longer shown. To keep it, run `/board import` in the project it belongs to: it copies the old board there, as long as that project's board is still empty.
 
 Times on the board are written in your machine's local time zone.
 
@@ -80,9 +84,9 @@ Neither plugin opens a network connection of its own. Everything below runs on y
 - **Process (`/board check`).** Only when you type `/board check`, the plugin runs the board's `"check"` field with `bash -c`, with a 2-minute timeout. Its output is written to the Monitor section. The command is whatever you or Claude put in the board file, so keep it read-only. With no `"check"` field, nothing runs.
 - **Files.**
   - Reads and writes the board file named above.
-  - Reads the template, and the old in-plugin board once for the move.
+  - Reads the template, and the old shared board when you type `/board import`.
   - Checks the board file's modification time every 3 seconds.
-- **Environment.** Reads `CLAUDE_CONFIG_DIR` and `HOME` to find the board.
+- **Environment.** Reads `CLAUDE_CONFIG_DIR`, `HOME` and the session's project folder to find the board.
 
 **idle-compact**
 
@@ -91,7 +95,7 @@ Neither plugin opens a network connection of its own. Everything below runs on y
   - It registers the `idle-compact:worker` agent type and runs plain general-purpose subagents as that type.
   - Before a `SendMessage` to an idle subagent, it reads that subagent's transcript locally to estimate its size; no model call is made.
   - Above 150,000 tokens and 5 idle minutes, the message is refused, and Claude gets the subagent's task and last report to start a fresh agent from. Starting the message with `[wake]` sends it anyway.
-- **Environment.** Reads `CLAUDE_CONFIG_DIR` and `HOME` to name the board file in its prompt.
+- **Environment.** Reads `CLAUDE_CONFIG_DIR`, `HOME` and the session's project folder to name the board file in its prompt.
 
 **Status line and scripts (optional, run only if you install or start them)**
 
@@ -110,7 +114,7 @@ Neither plugin opens a network connection of its own. Everything below runs on y
 /plugin marketplace remove session-kit
 ```
 
-Uninstalling session-board for the last time deletes its data folder, including the board. Copy `board.json` first if you want to keep it (`/board path` shows where it is). If you installed the status line, remove the `"statusLine"` setting and the `~/.claude/session-kit/` folder.
+Uninstalling session-board for the last time deletes its data folder, including every project's board. Copy the `boards` folder first if you want to keep them (`/board path` shows where it is). If you installed the status line, remove the `"statusLine"` setting and the `~/.claude/session-kit/` folder.
 
 ## The lessons
 

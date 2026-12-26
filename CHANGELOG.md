@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-12-26)
+
+- Each project has its own board, shared by its sessions and git worktrees. Before, one board was shared by every project. Update both plugins together: `idle-compact` names the board file too.
+- `/board import` copies the old shared board into the current project, if that project's board is still empty. Nothing is moved automatically, and the old file is left in place.
+- `board-set.py` and `view.py` use the board of the project they run in. `board-set.py` prints the file it wrote.
+- The one-time move of a board kept inside the plugin folder (before 0.1.0) is gone.
+
 ## 0.1.1 (2026-11-16)
 
 - `idle-compact` waits 45 idle minutes, not 15, before the board update and compaction. Every message takes its duration from one constant.

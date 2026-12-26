@@ -7,8 +7,8 @@
 Section is the start of a section title. States: run you todo date watch done.
 "updated" is set to the current local time (the machine's time zone).
 
-The board file is $BOARD when set, else the session-board plugin's data folder:
-$CLAUDE_CONFIG_DIR (or ~/.claude) /plugins/data/session-board-session-kit/board.json.
+The board file is $BOARD when set, else the board of the project this runs in
+(see board_path.py).
 """
 
 import json
@@ -16,21 +16,15 @@ import os
 import sys
 from datetime import datetime
 
-DATA_ID = "session-board-session-kit"
+from board_path import board_path
+
 STATES = {"run", "you", "todo", "date", "watch", "done"}
-
-
-def board_path() -> str:
-    if os.environ.get("BOARD"):
-        return os.environ["BOARD"]
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    return os.path.join(config.rstrip("/"), "plugins", "data", DATA_ID, "board.json")
 
 
 def main(changes: list[str]) -> None:
     path = board_path()
     if not os.path.exists(path):
-        sys.exit(f"no board at {path}: start a session with the session-board plugin, or set BOARD")
+        sys.exit(f"no board at {path}: start a session in this project with the session-board plugin, or set BOARD")
     with open(path) as f:
         board = json.load(f)
     for arg in changes:
@@ -66,7 +60,7 @@ def main(changes: list[str]) -> None:
     json.loads(text)
     with open(path, "w") as f:
         f.write(text + "\n")
-    print("ok", board["updated"])
+    print("ok", board["updated"], path)
 
 
 if __name__ == "__main__":

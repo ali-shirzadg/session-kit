@@ -10,11 +10,11 @@ The authority for the `session-kit` skill. Learned in long Claude Code sessions 
 | --- | --- |
 | `session-board` plugin | A pane beside the chat (command `/board`) that shows the board file, redrawn when the file changes. Also captures every message typed while a turn runs into an "Inbox (your asks, captured)" section, so nothing is lost while you work. `/board path` prints the file's path; `/board check` refreshes the Monitor section. |
 | `idle-compact` plugin | After 45 min with no prompt and no running background agents, asks for one board update, then compacts the conversation if context is ≥ 10 %. Also runs general-purpose subagents as the `idle-compact:worker` type (compacts itself at 200k tokens) and refuses to wake a large idle subagent (≥ 150k tokens, idle ≥ 5 min), answering with a brief to start a fresh one instead. `/idle-compact` shows its state; `/idle-compact off` turns it off. |
-| `tools/board-set.py` | Edits the board from the shell: `python3 board-set.py "Section|+|state|text|note"`, `"Section|N|state|text|note"` (an empty state or text keeps the old value, an empty note removes it), `"Section|N|-"` (remove). Section = the start of a title. Sets `updated` to local time. States: `run you todo date watch done`. Reads the plugin data folder's board unless `BOARD=<path>` is set. |
+| `tools/board-set.py` | Edits the board from the shell: `python3 board-set.py "Section|+|state|text|note"`, `"Section|N|state|text|note"` (an empty state or text keeps the old value, an empty note removes it), `"Section|N|-"` (remove). Section = the start of a title. Sets `updated` to local time. States: `run you todo date watch done`. Run it from inside the project: it edits that project's board unless `BOARD=<path>` is set. |
 | `tools/usage-watch.sh` | Background watcher on the 5-hour usage: exits (waking you) at a mark (default 65) or on a rise of > 10 points in 2 min. Needs the kit's statusline. |
 | `tools/view.py` | Terminal viewer of the same board, for when mods do not load: `python3 view.py` in a second tab. |
 
-The board is one file per machine (in the plugin data folder), shared by every session. Keep its sections by topic, so work from several projects can sit side by side, or clear it when you switch projects.
+Each project has its own board file (in the plugin data folder), shared by every session in that project, its git worktrees included. Put only this project's work on it, with sections by topic. Several sessions may write to it, so re-read it before each write.
 
 ## Board rules
 
