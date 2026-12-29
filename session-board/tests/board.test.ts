@@ -201,6 +201,12 @@ test('the old shared board is not shown, and import copies it into an empty boar
   expect(files[BOARD_FILE]).toBe(file('mine'))
 })
 
+test('a word the command does not know says so', async ($, on) => {
+  home(on)
+  const answer = await $.command.run({ ...BOARD, args: 'sync' })
+  expect(answer.text).toMatch(/Unknown: \/board sync\. Nothing was done/)
+})
+
 test('a worktree uses the board of its main repository', async ($, on) => {
   await startWith($, on, { template: file('template') }, { root: '/tmp/wt/fix-1', repo: '/work/farm' })
   expect(await $.command.run({ ...BOARD, args: 'path' })).toEqual({ text: BOARD_FILE })

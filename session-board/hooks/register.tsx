@@ -170,6 +170,10 @@ export const register: Register = on => {
         return { text: `Check failed: ${error instanceof Error ? error.message : String(error)}` }
       }
     }
+    // A word it does not know must not look as if it had worked.
+    if (e.args.trim() !== '') {
+      return { text: `Unknown: /board ${e.args.trim()}. Nothing was done. Use /board, /board check, /board path or /board import.` }
+    }
     await refresh($, true)
     await $.ui.open({ id: PANE, title: TITLE })
 
