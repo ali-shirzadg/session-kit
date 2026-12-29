@@ -109,6 +109,10 @@ let workerProblem: string | undefined = 'not registered yet'
 // reload, which reads as cold.
 const lastActive = new Map<string, number>()
 
+// The prompt each subagent began with: its own messages, read from outside, do
+// not hold it.
+const tasks = new Map<string, string>()
+
 type Transcript = { tokens: number; task: string; report: string }
 
 function textOf(content: unknown): string {
@@ -125,13 +129,30 @@ function textOf(content: unknown): string {
     .join('\n')
 }
 
+/** A prompt without the system text the engine may put around it. */
+function taskOf(text: string): string {
+  return text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim()
+}
+
+/** The handoff session-board saved for a subagent, when there is one (session-board/hooks/paths.ts names the folder). */
+async function handoffOf($: EngineInterface, agentId: string): Promise<string | undefined> {
+  try {
+    const folder = (await boardPath($)).replace(/\/boards\/([^/]+)\.json$/, '/handoffs/$1')
+    const path = `${folder}/${agentId.replace(/[^A-Za-z0-9._-]+/g, '-')}.md`
+
+    return (await $.fs.exists(path)) ? path : undefined
+  } catch {
+    return undefined
+  }
+}
+
 // Reads a subagent's conversation from outside its loop: no model request is
 // made, so this costs nothing however large it is.
 async function transcriptOf($: EngineInterface, agentId: string): Promise<Transcript | undefined> {
   const messages = await $.session.messages({ agentId, as: 'api' })
   if (!Array.isArray(messages)) return undefined
   const texts = messages.map(message => ({ role: message.role, text: textOf(message.content) }))
-  const task = texts.find(m => m.role === 'user' && m.text !== '')?.text ?? ''
+  const task = tasks.get(agentId) ?? 'Not known: it began before this mod last loaded. See its handoff file, if one is named above.'
   const report = texts.findLast(m => m.role === 'assistant' && m.text !== '')?.text ?? ''
 
   return {
@@ -271,6 +292,7 @@ export const register: Register = on => {
     return next(e)
   })
   on('turn.start', ($, e, next) => {
+    if (e.agentId !== undefined && !tasks.has(e.agentId)) tasks.set(e.agentId, taskOf(e.text))
     disarm()
 
     return next(e)
@@ -323,12 +345,14 @@ export const register: Register = on => {
     if (idleMs !== undefined && idleMs < COLD_MS) return next(e)
     const transcript = await transcriptOf($, agent.id)
     if (transcript === undefined || transcript.tokens < RETIRE_TOKENS) return next(e)
+    const handoff = await handoffOf($, agent.id)
 
     return {
       deny: [
         `idle-compact did not wake "${to}": it holds about ${String(transcript.tokens)} tokens and has been idle ${idleMs === undefined ? 'since before this mod last loaded' : `for ${minutes(idleMs)}`}, so one message would make it read all of that again.`,
         `Start a fresh agent with the brief below plus your message, and leave this one retired. To wake it anyway, send the message again starting with ${WAKE}.`,
         '',
+        ...(handoff === undefined ? [] : [`Its handoff file has the branch, commits and uncommitted files too: ${handoff}`, '']),
         '--- Its task ---',
         transcript.task,
         '',

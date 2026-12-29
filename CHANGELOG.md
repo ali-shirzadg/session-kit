@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- The board pane lists the subagents at work, with model, time and tokens, read from Claude Code itself. Nobody has to write or remove those lines.
+- Every subagent leaves a handoff file: task, last words, branch, commits and uncommitted files. It is saved while the agent runs and when it ends, and also survives a closed session. `/board handoffs` lists them, and Claude is told the path when an agent fails or is stopped.
+- `idle-compact`: the brief for a large idle subagent now holds its real task. Before, it held system text in its place. It also names the handoff file.
+
 ## 0.3.0 (2026-12-29)
 
 - New `orchestrate` and `delegate-brief` skills in `session-board`: when to hand work to subagents, how to size and brief it, and how to check it. Bugs are proven by a test before they are fixed, verifiers get a checklist, and research a decision rests on is checked claim by claim.

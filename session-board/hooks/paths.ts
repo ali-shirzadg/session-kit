@@ -51,6 +51,11 @@ export async function boardPath($: EngineInterface): Promise<string> {
   return `${await dataDir($)}/boards/${await boardName(await projectRoot($))}`
 }
 
+/** Where this project's agent handoffs live: `<data folder>/handoffs/<name>-<hash>/`. */
+export async function handoffDir($: EngineInterface): Promise<string> {
+  return `${await dataDir($)}/handoffs/${(await boardName(await projectRoot($))).replace(/\.json$/, '')}`
+}
+
 /** The one board all projects shared before 0.2.0. Only `/board import` reads it. */
 export async function sharedPath($: EngineInterface): Promise<string> {
   return `${await dataDir($)}/board.json`

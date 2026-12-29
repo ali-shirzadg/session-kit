@@ -27,7 +27,7 @@ Before each spawn, ask: does one command or a few steps finish this? Then do it 
    - Workers do not spawn workers: pick an agent type without the Agent tool where one fits, and say so in the brief.
 5. **Guard the writers.** Parallel writers need disjoint write sets, each named in its brief, and each in its own worktree (`isolation: "worktree"`). Before a wave, note `git status --short` and the current commit, so you can tell their changes from what was there. Read-only agents need no worktree.
 6. **Brief and launch** with the `delegate-brief` template, all of one wave in one message, in the background. Then do not repeat their work: no searching the same files while they run.
-7. **Track each agent** on the board as you launch it (see "Ledger").
+7. **Track what comes after each agent** (see "Ledger"). The board pane shows by itself which agents are at work.
 8. **Check what comes back** (see "Reports are claims"), relay each result in a line or two, then integrate: merge worktree branches into one integration branch, resolve conflicts, run the checks of the whole.
 9. **Close out.** Stop agents whose result is read and that nothing depends on. Remove merged worktrees.
 
@@ -47,8 +47,9 @@ When a check fails, send the same agent the failure and what to change, up to 3 
 
 ## Ledger
 
-Keep one line per agent in the board's `Running now` section, as the durable record: state `run`, the agent's name and task as the text, the files it owns and the next gate in the note (`owns hooks/*.ts · next: verifier`). Move it on when its status changes. After a compaction or a resume, compare the ledger with the agents that really exist (`ListAgents`; the user can type `/idle-compact agents`) before doing anything else.
+The kit draws running agents on the board and saves a handoff file for each, so do not write lines that only say an agent is running. Write a line where the work has a next gate, in its topic section: the unit as the text, its agent, files and gate in the note (`logo-agent owns hooks/*.ts · next: verifier`). Move it on when its status changes. After a compaction or a resume, compare the ledger with the agents that really exist (`ListAgents`; the user can type `/idle-compact agents`) before doing anything else.
 
+- **Continue from the handoff.** When an agent was stopped, failed or lost its session, read its handoff before anything else: its task, last words, branch, commits and uncommitted files. An unfinished agent's report names the file; the user can type `/board handoffs`; the folder is the board's own path with `boards/<name>.json` replaced by `handoffs/<name>/`. Check the folder it names, then brief a fresh agent from it.
 - **Collect or declare lost.** Never end a turn with a worker you are not tracking: collect its result, or mark its line lost with what is known.
 - **Rule, don't stall.** For a choice that is yours to make, decide and log it on the board or in the reply as `Ruling: <what>, because <why>; if wrong: <cost>`, then go on. Stop and ask only before an irreversible action, a security-sensitive one, or one on shared state (push, merge, deploy, production, other people's data).
 
@@ -65,7 +66,7 @@ With `session-board` installed, a message typed while a turn runs lands in the b
 ## Limits and cost
 
 - Over about 60 % of 5-hour usage: start at most 1 or 2 agents.
-- After a pause longer than the cache life, do not message a big idle agent to resume it. Read its worktree and start a fresh agent from a short handoff (see "Big jump lesson" in the `session-kit` guide).
+- After a pause longer than the cache life, do not message a big idle agent to resume it. Read its handoff file and worktree, and start a fresh agent from them (see "Big jump lesson" in the `session-kit` guide).
 
 ## Sources
 

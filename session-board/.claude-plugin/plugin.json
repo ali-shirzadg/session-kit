@@ -1,7 +1,7 @@
 {
   "name": "session-board",
-  "version": "0.3.0",
-  "description": "A live pane beside the chat with the session's subjects: what runs now, what is next, what waits on you and what is coming up. Captures asks typed mid-turn into an Inbox. Ships skills for orchestrating and briefing subagents. Read from a board file in the plugin data folder.",
+  "version": "0.4.0",
+  "description": "A live pane beside the chat with the session's subjects: what runs now, what is next, what waits on you and what is coming up. Lists the subagents at work and saves a handoff for each. Captures asks typed mid-turn into an Inbox. Ships skills for orchestrating and briefing subagents. Read from a board file in the plugin data folder.",
   "author": {
     "name": "alish"
   },

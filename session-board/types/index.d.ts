@@ -26,8 +26,26 @@ export type Board = {
   problem?: string
 }
 
+/** A subagent at work, as the pane draws it. Never written to the board file. */
+export type LiveAgent = {
+  id: string
+  name: string
+  model: string
+  minutes: number
+  kiloTokens: number
+  isWaiting: boolean
+}
+
+/** `interrupted`: its session closed while it was at work. */
+export type HandoffStatus = 'running' | 'completed' | 'failed' | 'stopped' | 'interrupted'
+
+/** An agent that did not finish, shown for a while; its handoff is saved. */
+export type EndedAgent = { id: string; name: string; status: HandoffStatus; at: number }
+
+export type AgentsView = { live: LiveAgent[]; ended: EndedAgent[] }
+
 declare module 'claude-code' {
   interface PluginState {
-    'session-board': { board: Board }
+    'session-board': { board: Board; agents: AgentsView }
   }
 }

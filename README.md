@@ -50,7 +50,9 @@ The status line shows the repository, branch, model, context use, cost and 5-hou
 
 | Part | Commands | What it does |
 | --- | --- | --- |
-| session-board | `/board`, `/board path`, `/board check`, `/board import` | Draws the project's board file in a pane and redraws it within 3 seconds of any change. `/board path` prints the file's location. `/board check` runs the board's `"check"` command line and puts what it prints in the Monitor section. `/board import` copies in the shared board from 0.1.x. |
+| session-board | `/board`, `/board path`, `/board check`, `/board handoffs`, `/board import` | Draws the project's board file in a pane and redraws it within 3 seconds of any change. `/board path` prints the file's location. `/board check` runs the board's `"check"` command line and puts what it prints in the Monitor section. `/board import` copies in the shared board from 0.1.x. |
+| session-board: agents | none | Lists the subagents at work under "Agents": task, model, time and tokens, read from Claude Code and never written to the board file. One that failed, was stopped or lost its session stays for 30 minutes. |
+| session-board: handoffs | `/board handoffs` | Saves one file for each subagent, so a fresh one can continue its work. |
 | session-board: Inbox | none | Sorts each message you type while a turn runs into one line under "Inbox (your asks, captured)". |
 | session-board: `session-kit` skill | `/session-kit` | Fills the board for the project, starts the usage watch when the status line is installed, and offers the lessons as project memories. |
 | session-board: `orchestrate` skill | `/orchestrate` | The main session plans, decides and integrates; subagents investigate and implement, each with an explicit model. Covers when not to delegate and how to check what comes back. |
@@ -76,6 +78,18 @@ The first session in a project seeds its file from `session-board/data/board.tem
 
 Times on the board are written in your machine's local time zone.
 
+### Agent handoffs
+
+Each subagent leaves a Markdown file with its task, its report or last words, its folder and branch, the commits since it started and the uncommitted files:
+
+```text
+~/.claude/plugins/data/session-board-session-kit/handoffs/<folder name>-<hash of the project path>/<agent id>.md
+```
+
+It is written while the agent runs (every 2 minutes) and when it ends, so a session that closes in the middle loses little; the next session marks such an agent as interrupted. When an agent fails or is stopped, Claude is told where its file is. The newest 50 are kept for each project and older ones are deleted.
+
+The files hold the agent's own words and stay on your machine. If a task or report contained a secret, so does its file.
+
 ## What runs, what is sent, what is fetched
 
 Neither plugin opens a network connection of its own. Everything below runs on your machine or goes through Claude Code's own model access.
@@ -84,7 +98,9 @@ Neither plugin opens a network connection of its own. Everything below runs on y
 
 - **Model call (Inbox capture).** A message you type while a turn is already running qualifies when it is at least 12 characters, not a slash command and not a bare "ok" or "continue". For each one, its first 4,000 characters go to Claude through Claude Code (model `haiku`, low effort, 20-second timeout), with instructions to rewrite it as one to-do line. The answer is written to the board. Each capture uses some of your plan usage. Messages typed while Claude is idle are not sent.
 - **Process (`/board check`).** Only when you type `/board check`, the plugin runs the board's `"check"` field with `bash -c`, with a 2-minute timeout. Its output is written to the Monitor section. The command is whatever you or Claude put in the board file, so keep it read-only. With no `"check"` field, nothing runs.
+- **Process (handoffs).** Runs `git rev-parse`, `git log` and `git status` in a subagent's folder, read-only, when its handoff is written.
 - **Files.**
+  - Reads a subagent's transcript locally, and writes, reads and prunes the handoff files named above; no model call is made.
   - Reads and writes the board file named above.
   - Reads the template, and the old shared board when you type `/board import`.
   - Checks the board file's modification time every 3 seconds.

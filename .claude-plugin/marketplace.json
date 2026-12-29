@@ -3,21 +3,21 @@
   "owner": { "name": "alish" },
   "metadata": {
     "description": "Long Claude Code sessions with many subagents, kept under control: a live board pane, Inbox capture, idle compaction and self-compacting subagents.",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "plugins": [
     {
       "name": "session-board",
       "source": "./session-board",
       "description": "A live board pane beside the chat, with Inbox capture of asks typed mid-turn and skills for setup, orchestration and briefing subagents.",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "license": "MIT"
     },
     {
       "name": "idle-compact",
       "source": "./idle-compact",
       "description": "After 45 idle minutes, a board update and then compaction, with rules for what every summary keeps; self-compacting worker subagents.",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "license": "MIT"
     }
   ]

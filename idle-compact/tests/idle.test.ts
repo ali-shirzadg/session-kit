@@ -227,10 +227,12 @@ test('a message to a large idle subagent is answered with its brief, not deliver
   const seen = world(on, 35)
   seen.agents = [BUILDER]
   seen.transcript = [
-    { role: 'user', content: 'Build the logo store.' },
+    // As the engine answers it: system text only, the task is not in it.
+    { role: 'user', content: `<system-reminder>${'x'.repeat(9000)}</system-reminder>` },
     { role: 'assistant', content: 'x'.repeat(700_000) },
     { role: 'assistant', content: 'Done: branch feat/logos, 62 tests pass.' },
   ]
+  await $.turn.start({ text: 'Build the logo store.', turnId: 't9', agentId: 'a9' })
   // Its turn just ended: the cache is warm, so the message goes through.
   await $.turn.complete({ ...DONE, agentId: 'a9' })
   await $.tool.call(SEND)
@@ -242,6 +244,7 @@ test('a message to a large idle subagent is answered with its brief, not deliver
   expect(refused.deny).toMatch(/did not wake "builder"/)
   expect(refused.deny).toMatch(/Build the logo store\./)
   expect(refused.deny).toMatch(/62 tests pass/)
+  expect(refused.deny).toContain('/handoffs/farm-38415b81321d/a9.md')
 
   // Asked for by name, it is woken anyway, without the marker.
   await $.tool.call({ ...SEND, message: '[wake] one more thing' })

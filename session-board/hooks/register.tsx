@@ -3,6 +3,8 @@ import type { Color, EngineInterface, Register } from 'claude-code'
 
 import type { BoardItemState } from '../types'
 import { EMPTY, applyCheck, arrange, countOf, hiddenDone, parseBoard, parseCheck, visibleItems } from './board'
+import { NO_AGENTS, handoffs, onAgentTurn, onReport, pollAgents } from './agents'
+import { agentLine } from './handoff'
 import { capture, worthCapturing } from './inbox'
 import { boardPath, ensureBoard, localStamp, sharedPath } from './paths'
 
@@ -11,6 +13,8 @@ const TITLE = 'Session board'
 const POLL_MS = 3000
 const CHECK_MS = 120_000
 const board = atom({ plugin: 'session-board', key: 'board' } as const, EMPTY)
+// The same value agents.ts writes; each file has to name the state it reads.
+const agentsView = atom({ plugin: 'session-board', key: 'agents' } as const, NO_AGENTS)
 
 const MARKS: Record<BoardItemState, { glyph: string; color: Color }> = {
   run: { glyph: '▶', color: 'success' },
@@ -122,12 +126,33 @@ async function runCheck($: EngineInterface): Promise<string> {
   return `Monitor checked ${stamp}: ${String(found.length)} lines.`
 }
 
+// Said once for each reason: the poll comes back every few seconds.
+let agentProblem: string | undefined
+function noteAgentProblem($: EngineInterface, error: unknown): void {
+  const reason = error instanceof Error ? error.message : String(error)
+  // Before a headless session is built there is no agent list yet: the next poll has it.
+  if (reason === agentProblem || reason.includes('not available in this mode')) return
+  agentProblem = reason
+  $.ui.log(`session-board: agents not updated: ${reason}`)
+}
+
+/** `/board handoffs`: the newest ones, with where each file is. */
+async function listHandoffs($: EngineInterface): Promise<string> {
+  const all = await handoffs($)
+  if (all.length === 0) return 'No handoffs saved for this project yet.'
+
+  return all
+    .slice(0, 10)
+    .map(one => `${one.saved}  ${one.status}: ${one.name}\n  ${one.path}`)
+    .join('\n')
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'board',
-      description: 'Show the session board; "/board check" refreshes the monitor lines, "/board path" prints where this project\'s file is, "/board import" copies in the old shared board',
-      argumentHint: '[check|path|import]',
+      description: 'Show the session board; "/board check" refreshes the monitor lines, "/board path" prints where this project\'s file is, "/board handoffs" lists what stopped agents left, "/board import" copies in the old shared board',
+      argumentHint: '[check|path|handoffs|import]',
     })
     try {
       // Also when the file was deleted since the path was resolved.
@@ -136,7 +161,10 @@ export const register: Register = on => {
       $.ui.log(`session-board: could not prepare the board file: ${error instanceof Error ? error.message : String(error)}`)
     }
     await refresh($, true)
-    $.clock.every(POLL_MS, () => void refresh($))
+    $.clock.every(POLL_MS, () => {
+      void refresh($)
+      void pollAgents($).catch(error => noteAgentProblem($, error))
+    })
     void $.ui.open({ id: PANE, title: TITLE })
 
     return next(e)
@@ -154,6 +182,26 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('turn.start', ($, e, next) => {
+    if (e.agentId !== undefined) onAgentTurn(e.agentId, e.text)
+
+    return next(e)
+  })
+
+  // A subagent's run ended. Its handoff is saved before the report goes on, and
+  // one that did not finish tells the main conversation where the file is.
+  on('agent.report', async ($, e, next) => {
+    const path = await onReport($, e.agentId, e.status, e.text).catch(error => {
+      noteAgentProblem($, error)
+
+      return undefined
+    })
+    const result = await next(e)
+    if (path === undefined || e.status === 'completed' || result.consumed !== undefined) return result
+
+    return { ...result, text: `${result.text}\n\n[session-board] This agent did not finish. Its handoff (task, last words, branch, commits, uncommitted files): ${path}`.trim() }
+  })
+
   on('command.run', { command: 'board' }, async ($, e) => {
     if (e.args.trim() === 'path') return { text: await pathOf($) }
     if (e.args.trim() === 'import') {
@@ -161,6 +209,13 @@ export const register: Register = on => {
         return { text: await importShared($) }
       } catch (error) {
         return { text: `Import failed: ${error instanceof Error ? error.message : String(error)}` }
+      }
+    }
+    if (e.args.trim() === 'handoffs') {
+      try {
+        return { text: await listHandoffs($) }
+      } catch (error) {
+        return { text: `Could not list the handoffs: ${error instanceof Error ? error.message : String(error)}` }
       }
     }
     if (e.args.trim() === 'check') {
@@ -172,7 +227,7 @@ export const register: Register = on => {
     }
     // A word it does not know must not look as if it had worked.
     if (e.args.trim() !== '') {
-      return { text: `Unknown: /board ${e.args.trim()}. Nothing was done. Use /board, /board check, /board path or /board import.` }
+      return { text: `Unknown: /board ${e.args.trim()}. Nothing was done. Use /board, /board check, /board path, /board handoffs or /board import.` }
     }
     await refresh($, true)
     await $.ui.open({ id: PANE, title: TITLE })
@@ -184,6 +239,7 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     const { updated, problem, ...all } = await read($, board)
     const sections = arrange(all.sections)
+    const agents = await read($, agentsView)
 
     return (
       <Box flexDirection="column" width={e.props.bodyColumns}>
@@ -202,6 +258,32 @@ export const register: Register = on => {
           <Text color="error" wrap="wrap">
             {problem}
           </Text>
+        )}
+        {agents.live.length + agents.ended.length > 0 && (
+          <Box flexDirection="column" marginTop={1}>
+            <Box flexDirection="row" gap={1}>
+              <Text bold color="claude">
+                Agents
+              </Text>
+              <Text dimColor>{String(agents.live.length)}</Text>
+            </Box>
+            {agents.live.map(agent => (
+              <Box flexDirection="row">
+                <Box width={2} flexShrink={0}>
+                  <Text color={MARKS.run.color}>{MARKS.run.glyph}</Text>
+                </Box>
+                <Text wrap="wrap">{agentLine(agent)}</Text>
+              </Box>
+            ))}
+            {agents.ended.map(agent => (
+              <Box flexDirection="row">
+                <Box width={2} flexShrink={0}>
+                  <Text color={MARKS.you.color}>{MARKS.you.glyph}</Text>
+                </Box>
+                <Text wrap="wrap">{`${agent.name} · ${agent.status} · /board handoffs`}</Text>
+              </Box>
+            ))}
+          </Box>
         )}
         {sections.length === 0 && problem === undefined && (
           <Text dimColor>Nothing on the board yet.</Text>

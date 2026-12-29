@@ -1,6 +1,6 @@
 {
   "name": "idle-compact",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Once the main conversation has sat idle for 45 minutes and is large enough, asks for a session board update, then compacts it. Tells every compaction what its summary must keep. Runs general-purpose subagents as a self-compacting worker type and keeps large idle subagents from being woken.",
   "author": {
     "name": "alish"
