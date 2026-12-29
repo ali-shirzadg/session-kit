@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { IdleCompactSettings } from '../types'
+import { summaryInstructions } from './summary'
 
 export const IDLE_MS = 45 * 60_000
 // Background agents still at work mean the session is not idle yet: look again.
@@ -44,6 +45,17 @@ export async function boardPath($: EngineInterface): Promise<string> {
     dir !== undefined && dir !== '' ? dir.replace(/\/+$/, '') : `${(await $.env.get('HOME')) ?? ''}/.claude`
 
   return `${config}/plugins/data/${BOARD_DATA_ID}/boards/${await boardName(await projectRoot($))}`
+}
+
+/** The board's path when the file is there; a check that fails reads as no board. */
+async function existingBoard($: EngineInterface): Promise<string | undefined> {
+  try {
+    const path = await boardPath($)
+
+    return (await $.fs.exists(path)) ? path : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function boardPrompt(path: string | undefined): string {
@@ -281,6 +293,16 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Every compaction is told what its summary must keep: the person's, the
+  // engine's own, this plugin's, and the one the engine prepares ahead of time.
+  on('session.compact', async ($, e, next) => {
+    if (!(await read($, settings)).isOn) return next(e)
+    const isSubagent = e.agentId !== undefined
+    const board = isSubagent ? undefined : await existingBoard($)
+
+    return next({ ...e, instructions: summaryInstructions(e.instructions, isSubagent, board) })
+  })
+
   // The main conversation is about to message a subagent. A large one that
   // has sat idle is not woken: the answer is its task and last report, to
   // brief a fresh agent with. Starting the message with [wake] wakes it anyway.
@@ -358,6 +380,7 @@ export const register: Register = on => {
         `Idle auto-compact is ${isOn ? 'on' : 'off'}: after ${minutes(IDLE_MS)} without a prompt or a turn, when the context is at ${String(MIN_PERCENT)}% or more, it asks for a session board update and then compacts.`,
         `Context now: ${percent === undefined ? 'not measured yet' : `${String(percent)}%`}. Timer: ${pending === undefined ? 'not running' : 'running'}.`,
         `Subagents: ${workerProblem !== undefined ? `left as they are (capped type: ${workerProblem})` : isOn ? `general-purpose ones run as ${WORKER} and compact themselves at ${String(WORKER_WINDOW)} tokens` : 'left as they are'}.`,
+        `Summaries: ${isOn ? 'every compaction is told what to keep (corrections, limits, exact values, work in progress)' : "Claude Code's own rules"}.`,
         `Last: ${lastOutcome}`,
       ].join('\n'),
     }

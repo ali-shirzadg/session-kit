@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- `idle-compact` tells every compaction what its summary must keep: corrections and limits in the person's own words, open items, exact values and work in progress. Finished work is folded, sections are capped, and the summary names the session board. Subagents get a shorter set. Text typed after `/compact` still wins, and `/idle-compact off` turns the rules off.
+
 ## 0.2.0 (2026-12-26)
 
 - Each project has its own board, shared by its sessions and git worktrees. Before, one board was shared by every project. Update both plugins together: `idle-compact` names the board file too.

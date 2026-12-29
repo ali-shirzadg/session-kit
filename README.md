@@ -3,7 +3,7 @@
 Two Claude Code plugins for long sessions with many subagents:
 
 - **session-board** puts a live board in a pane beside the chat. The board shows what is running now, what is next, what waits on you and what is coming up. While Claude is busy with a turn, anything you type is distilled into one line in the board's Inbox, so an ask sent mid-turn is not lost. The plugin also ships the `session-kit` skill, which fills the board for your project and holds the working rules and lessons below.
-- **idle-compact** keeps the conversation small. After 45 idle minutes it asks Claude to bring the board up to date, then compacts the conversation. General-purpose subagents run as a worker type that compacts itself at 200,000 tokens. A large subagent that has gone idle is not woken by a message, which would make it re-read its whole transcript; Claude gets a brief to start a fresh agent from instead.
+- **idle-compact** keeps the conversation small and tells every compaction what its summary must keep. After 45 idle minutes it asks Claude to bring the board up to date, then compacts the conversation. General-purpose subagents run as a worker type that compacts itself at 200,000 tokens. A large subagent that has gone idle is not woken by a message, which would make it re-read its whole transcript; Claude gets a brief to start a fresh agent from instead.
 
 There is also an optional status line, a copied script, that shows context and plan usage. A small watcher reads it and warns before the 5-hour usage limit runs out.
 
@@ -54,7 +54,7 @@ The status line shows the repository, branch, model, context use, cost and 5-hou
 | session-board: Inbox | none | Sorts each message you type while a turn runs into one line under "Inbox (your asks, captured)". |
 | session-board: `session-kit` skill | `/session-kit` | Fills the board for the project, starts the usage watch when the status line is installed, and offers the lessons as project memories. |
 | session-board: `tools/` | shell | `board-set.py` edits the board from the shell. `view.py` draws the board in a terminal tab where mods do not load. `usage-watch.sh` is the usage watcher. |
-| idle-compact | `/idle-compact [on\|off\|agents]` | Runs the idle board update and compaction. Swaps general-purpose subagents for the capped worker. `agents` lists subagents with their estimated size and whether a message would wake them. |
+| idle-compact | `/idle-compact [on\|off\|agents]` | Runs the idle board update and compaction. Adds the summary rules to every compaction. Swaps general-purpose subagents for the capped worker. `agents` lists subagents with their estimated size and whether a message would wake them. |
 
 ### Where the board lives
 
@@ -91,11 +91,12 @@ Neither plugin opens a network connection of its own. Everything below runs on y
 **idle-compact**
 
 - **Prompt and compaction.** After 45 minutes with no prompt, no turn and no background agent at work, and with context at 10 % or more, it sends one prompt into your session asking for a board update. That turn uses plan usage like any other. It then asks Claude Code to compact the conversation.
+- **Summary rules.** It adds instructions to every compaction: `/compact`, automatic, idle, prepared ahead of time, and a subagent's own. They ask for the person's corrections and limits, open items, exact values and work in progress first, and for short sections. Text you type after `/compact` comes first and wins. The rules are in `idle-compact/hooks/summary.ts`; they make no model call of their own. `/idle-compact off` stops them too.
 - **Subagents.**
   - It registers the `idle-compact:worker` agent type and runs plain general-purpose subagents as that type.
   - Before a `SendMessage` to an idle subagent, it reads that subagent's transcript locally to estimate its size; no model call is made.
   - Above 150,000 tokens and 5 idle minutes, the message is refused, and Claude gets the subagent's task and last report to start a fresh agent from. Starting the message with `[wake]` sends it anyway.
-- **Environment.** Reads `CLAUDE_CONFIG_DIR`, `HOME` and the session's project folder to name the board file in its prompt.
+- **Environment.** Reads `CLAUDE_CONFIG_DIR`, `HOME` and the session's project folder to name the board file in its prompt and in the summary rules, and checks that the file exists.
 
 **Status line and scripts (optional, run only if you install or start them)**
 

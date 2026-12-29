@@ -16,8 +16,8 @@
     {
       "name": "idle-compact",
       "source": "./idle-compact",
-      "description": "After 45 idle minutes, a board update and then compaction; self-compacting worker subagents.",
-      "version": "0.2.0",
+      "description": "After 45 idle minutes, a board update and then compaction, with rules for what every summary keeps; self-compacting worker subagents.",
+      "version": "0.3.0",
       "license": "MIT"
     }
   ]

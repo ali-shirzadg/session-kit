@@ -3,6 +3,7 @@ import type { TestBody } from 'claude-code/testing'
 import type { AgentInfo } from 'claude-code'
 
 import { COLD_MS, IDLE_MS, RETRY_MS, SETTLE_MS, WORKER, WORKER_WINDOW } from '../hooks/register'
+import { summaryInstructions } from '../hooks/summary'
 
 const DONE = {
   answer: 'done',
@@ -40,6 +41,8 @@ function world(on: On, percent: number) {
     transcript: [] as { role: 'user' | 'assistant'; content: string }[],
     windows: [] as (number | undefined)[],
     prompts: [] as string[],
+    instructions: [] as (string | undefined)[],
+    hasBoard: true,
   }
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/home/someone' : undefined }))
   on('session.root', () => ({ value: '/work/farm' }))
@@ -76,8 +79,10 @@ function world(on: On, percent: number) {
 
     return { model: 'sonnet' }
   })
-  on('session.compact', () => {
+  on('fs.exists', () => ({ value: seen.hasBoard }))
+  on('session.compact', (_, e) => {
     seen.compactions += 1
+    seen.instructions.push(e.instructions)
 
     return {
       messages: [{ role: 'user' as const, text: 'summary', toolUses: [] }],
@@ -257,4 +262,53 @@ test('a small idle subagent and a working one are messaged as usual', async ($, 
   seen.agents = [{ ...BUILDER, status: 'running' }]
   await $.tool.call(SEND)
   expect(seen.delivered).toEqual(['one more thing', 'one more thing'])
+})
+
+const COMPACT = {
+  trigger: 'manual' as const,
+  messages: [{ role: 'user' as const, text: 'do the work', toolUses: [] }],
+}
+
+test('a compaction is told what to keep, after what the person asked for', async ($, on) => {
+  mock.clock(on)
+  const seen = world(on, 35)
+  await $.session.compact(COMPACT)
+  await $.session.compact({ ...COMPACT, instructions: 'keep the pricing plan' })
+  expect(seen.instructions[0]).toMatch(/character for character/)
+  expect(seen.instructions[0]).toContain('boards/farm-38415b81321d.json')
+  // The board can be behind: open items are named in the summary as well.
+  expect(seen.instructions[0]).toMatch(/list every open item/)
+  expect(seen.instructions[1]?.startsWith('keep the pricing plan')).toBe(true)
+  expect(seen.instructions[1]).toMatch(/the lines above win/)
+  // The one prepared ahead of time is what an automatic compaction installs.
+  await $.session.compact({ ...COMPACT, trigger: 'precompute' })
+  expect(seen.instructions[2]).toBe(seen.instructions[0])
+})
+
+test('without a board file the summary names none', async ($, on) => {
+  mock.clock(on)
+  const seen = world(on, 35)
+  seen.hasBoard = false
+  await $.session.compact(COMPACT)
+  expect(seen.instructions[0]).toMatch(/character for character/)
+  expect(seen.instructions[0]).not.toMatch(/session board/)
+})
+
+test('off leaves the instructions of a compaction alone', async ($, on) => {
+  mock.clock(on)
+  const seen = world(on, 35)
+  await $.command.run({
+    command: 'idle-compact',
+    args: 'off',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: true, columns: 160 },
+  })
+  await $.session.compact({ ...COMPACT, instructions: 'keep the pricing plan' })
+  expect(seen.instructions).toEqual(['keep the pricing plan'])
+})
+
+test('a subagent keeps its task and boundaries, and is not sent to the board', () => {
+  const text = summaryInstructions(undefined, true, '/boards/farm.json')
+  expect(text).toMatch(/every boundary it states/)
+  expect(text).not.toContain('/boards/farm.json')
 })
