@@ -9,6 +9,7 @@ This skill ships in the `session-board` plugin. Its files sit beside it; paths b
 
 - `guide.md`: board rules, section layout, subagent and usage lessons, working rules. **Read it now and follow it.** It is the authority; this skill is only the entry point.
 - `lessons/`: the same lessons as one memory file each.
+- `../orchestrate/SKILL.md`, `../delegate-brief/SKILL.md`: how the main session hands work to subagents, and the template for every spawn prompt.
 - `../../tools/board-set.py`, `../../tools/usage-watch.sh`, `../../tools/view.py`: the plugin's helper scripts.
 
 ## Set it up
@@ -17,7 +18,7 @@ This skill ships in the `session-board` plugin. Its files sit beside it; paths b
 2. **Fill the board** for this project: rename or replace the empty sections to fit the work (see the section rules in `guide.md`), and keep `Inbox (your asks, captured)` first with its title exact (the capture hook matches it). Re-read the file before writing and keep it valid JSON. Optionally set `"check"` to a read-only command line for `/board check` (see Monitor in `guide.md`).
 3. **Idle compaction.** If the `idle-compact` plugin is installed, `/idle-compact` shows its state. It is optional.
 4. **Usage watch.** Only when `$TMPDIR/claude-usage.txt` exists (the kit's statusline writes it; see the repository README). Check none runs already: `ps -Ao command | grep "[u]sage-watch.sh"`. Then start `../../tools/usage-watch.sh 65` with Bash `run_in_background`. Start it again each time it fires. Without the usage file, skip this step and say so.
-5. **Lessons.** Offer to save the rules in `guide.md` as memories for this project (one file per rule from `lessons/`, linked from `MEMORY.md`). Save them only if the user agrees.
+5. **Lessons.** Offer to save the rules in `guide.md` as memories for this project (one file per rule from `lessons/`, linked from `MEMORY.md`). Save them only if the user agrees. Mention the `orchestrate` skill too; to make it a standing rule, save a memory that says to use it for multi-part or broad-reading asks, again only if the user agrees.
 
 ## Durable files
 

@@ -2,7 +2,7 @@
 
 Two Claude Code plugins for long sessions with many subagents:
 
-- **session-board** puts a live board in a pane beside the chat. The board shows what is running now, what is next, what waits on you and what is coming up. While Claude is busy with a turn, anything you type is distilled into one line in the board's Inbox, so an ask sent mid-turn is not lost. The plugin also ships the `session-kit` skill, which fills the board for your project and holds the working rules and lessons below.
+- **session-board** puts a live board in a pane beside the chat. The board shows what is running now, what is next, what waits on you and what is coming up. While Claude is busy with a turn, anything you type is distilled into one line in the board's Inbox, so an ask sent mid-turn is not lost. The plugin also ships the `orchestrate` and `delegate-brief` skills for handing work to subagents, and the `session-kit` skill, which fills the board for your project and holds the working rules and lessons below.
 - **idle-compact** keeps the conversation small and tells every compaction what its summary must keep. After 45 idle minutes it asks Claude to bring the board up to date, then compacts the conversation. General-purpose subagents run as a worker type that compacts itself at 200,000 tokens. A large subagent that has gone idle is not woken by a message, which would make it re-read its whole transcript; Claude gets a brief to start a fresh agent from instead.
 
 There is also an optional status line, a copied script, that shows context and plan usage. A small watcher reads it and warns before the 5-hour usage limit runs out.
@@ -53,6 +53,8 @@ The status line shows the repository, branch, model, context use, cost and 5-hou
 | session-board | `/board`, `/board path`, `/board check`, `/board import` | Draws the project's board file in a pane and redraws it within 3 seconds of any change. `/board path` prints the file's location. `/board check` runs the board's `"check"` command line and puts what it prints in the Monitor section. `/board import` copies in the shared board from 0.1.x. |
 | session-board: Inbox | none | Sorts each message you type while a turn runs into one line under "Inbox (your asks, captured)". |
 | session-board: `session-kit` skill | `/session-kit` | Fills the board for the project, starts the usage watch when the status line is installed, and offers the lessons as project memories. |
+| session-board: `orchestrate` skill | `/orchestrate` | The main session plans, decides and integrates; subagents investigate and implement, each with an explicit model. Covers when not to delegate and how to check what comes back. |
+| session-board: `delegate-brief` skill | `/delegate-brief` | The parts and a template for every subagent prompt. |
 | session-board: `tools/` | shell | `board-set.py` edits the board from the shell. `view.py` draws the board in a terminal tab where mods do not load. `usage-watch.sh` is the usage watcher. |
 | idle-compact | `/idle-compact [on\|off\|agents]` | Runs the idle board update and compaction. Adds the summary rules to every compaction. Swaps general-purpose subagents for the capped worker. `agents` lists subagents with their estimated size and whether a message would wake them. |
 

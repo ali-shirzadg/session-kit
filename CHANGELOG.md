@@ -2,6 +2,7 @@
 
 ## 0.3.0 (unreleased)
 
+- New `orchestrate` and `delegate-brief` skills in `session-board`: when to hand work to subagents, how to size and brief it, and how to check it. Bugs are proven by a test before they are fixed, verifiers get a checklist, and research a decision rests on is checked claim by claim.
 - `idle-compact` tells every compaction what its summary must keep: corrections and limits in the person's own words, open items, exact values and work in progress. Finished work is folded, sections are capped, and the summary names the session board. Subagents get a shorter set. Text typed after `/compact` still wins, and `/idle-compact off` turns the rules off.
 
 ## 0.2.0 (2026-12-26)

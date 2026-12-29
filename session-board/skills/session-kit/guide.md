@@ -41,6 +41,8 @@ Each project has its own board file (in the plugin data folder), shared by every
 
 ## Subagents: lessons that cost real money or time
 
+The `orchestrate` skill is the procedure for handing work to subagents and checking it; every spawn prompt follows `delegate-brief`. The rules below are the lessons behind them.
+
 - **New independent task mid-session → a subagent**, one git worktree each, unless the user says "do it yourself" (that is scoped to that one task).
 - **Always pass `model` explicitly**; an unset model inherits the session's (often most expensive) model. Never `fork` for fan-out (it inherits the whole context and model). At most **3 large-model agents** at once.
 - **Every spawn prompt** carries: the goal and why, output format with a size cap ("return only X, under 20 lines"), sources and tools to use, and hard boundaries (files, branches, ports, commands not to run, no push/merge/deploy, no production writes).

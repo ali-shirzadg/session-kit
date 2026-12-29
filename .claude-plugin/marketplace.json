@@ -3,14 +3,14 @@
   "owner": { "name": "alish" },
   "metadata": {
     "description": "Long Claude Code sessions with many subagents, kept under control: a live board pane, Inbox capture, idle compaction and self-compacting subagents.",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "plugins": [
     {
       "name": "session-board",
       "source": "./session-board",
-      "description": "A live board pane beside the chat, with Inbox capture of asks typed mid-turn and the session-kit skill.",
-      "version": "0.2.0",
+      "description": "A live board pane beside the chat, with Inbox capture of asks typed mid-turn and skills for setup, orchestration and briefing subagents.",
+      "version": "0.3.0",
       "license": "MIT"
     },
     {
